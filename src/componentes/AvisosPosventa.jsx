@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { sb } from "../shared/supabase.js";
-import { useSonidoPnr, sonarPnr } from "../shared/sonido-pnr.js";
+import { sonarAlerta } from "../shared/sonidos.js";
 import { usePais } from "../shared/pais.jsx";
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -12,13 +12,9 @@ import { usePais } from "../shared/pais.jsx";
 // con un problema ahora, Posventa es un reclamo de una entrega de hace dos
 // días. Que suenen igual obliga a mirar la pantalla para saber cuál es urgente.
 //
-// El sonido se genera con WebAudio en vez de un archivo: dos notas descendentes,
-// más graves y más lentas que el aviso de la torre. Vive en shared/sonido-pnr.js
-// porque también lo usa la campana al probar el volumen.
-//
-// El volumen es propio, con su campana P en el Topbar. Un analista que está
-// peleando tickets en vivo quiere la torre en "Fuerte" y Posventa en "Suave", y
-// con un solo control tenía que elegir.
+// El sonido es la alerta "Mensaje de Posventa" del mantenedor de sonidos
+// (shared/sonidos.js): por defecto, dos notas descendentes, distintas al ding de
+// la torre. Cada analista la puede cambiar, bajar o apagar por separado.
 // ═══════════════════════════════════════════════════════════════════════════
 
 const VIDA_MS = 12000;   // más que el de la torre: acá no hay que reaccionar ya
@@ -26,11 +22,6 @@ const VIDA_MS = 12000;   // más que el de la torre: acá no hay que reaccionar 
 export default function AvisosPosventa() {
   const [avisos, setAvisos] = useState([]);
   const navegar = useNavigate();
-  const sonido = useSonidoPnr();
-  // Se lee por referencia para que el canal de Realtime no se rearme cada vez
-  // que el analista cambia el volumen.
-  const cfg = useRef(sonido);
-  cfg.current = sonido;
   // Los PNR de este aviso son de México: con Chile elegido no suenan. Suena lo
   // de la ventana abierta.
   const { pais } = usePais();
@@ -62,7 +53,7 @@ export default function AvisosPosventa() {
 
           const aviso = { id: m.id, quien, resumen, caseId: m.case_id };
           if (paisRef.current === "MX") setAvisos((prev) => [...prev.slice(-2), aviso]);
-          if (cfg.current.activo && paisRef.current === "MX") sonarPnr(cfg.current.nivel);
+          sonarAlerta("MX", "posventa", paisRef.current);
           setTimeout(() => setAvisos((prev) => prev.filter((a) => a.id !== aviso.id)), VIDA_MS);
         })
       .subscribe();
