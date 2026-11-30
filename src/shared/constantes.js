@@ -147,4 +147,7 @@ export const SERVICE_CENTERS_MX = [
   "SLE3", "SML3", "SMT4", "SMX15",
   // L3
   "SCB1", "SCV3", "SDC2",
+  // SHP3 · agregado el 30-nov-2026 a pedido de Camilo Naranjo (caso EN-2026-0003).
+  // Sin supervisor asignado todavia. Ojo: SHP1 y SHP3 se escriben casi igual.
+  "SHP3",
 ];
