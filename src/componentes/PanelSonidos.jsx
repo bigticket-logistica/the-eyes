@@ -15,11 +15,10 @@ import { useSonidos, ALERTAS, SONIDOS, VOLUMENES } from "../shared/sonidos.js";
 
 const NOMBRE_PAIS = { MX: "México", CL: "Chile" };
 
-function Interruptor({ activo, onClick, titulo, deshabilitado }) {
+function Interruptor({ activo, onClick, titulo }) {
   return (
-    <button onClick={onClick} title={titulo} disabled={deshabilitado}
-      style={{ width: 34, height: 18, borderRadius: 999, border: "none",
-        cursor: deshabilitado ? "default" : "pointer", padding: 2,
+    <button onClick={onClick} title={titulo}
+      style={{ width: 34, height: 18, borderRadius: 999, border: "none", cursor: "pointer", padding: 2,
         background: activo ? "var(--naranja)" : "#c9d0da", display: "flex",
         justifyContent: activo ? "flex-end" : "flex-start", flexShrink: 0 }}>
       <span style={{ width: 14, height: 14, borderRadius: "50%", background: "#fff", display: "block" }} />
@@ -98,32 +97,28 @@ export default function PanelSonidos() {
           <div style={{ opacity: todoApagado ? 0.45 : 1 }}>
             {(ALERTAS[vista] || []).map((a) => {
               const p = prefDe(vista, a.id);
-              // Las alertas de Chile aún no existen: se ven, pero no se pueden cambiar.
-              const bloqueada = !!a.pronto;
               return (
                 <div key={a.id} style={{ display: "grid", gridTemplateColumns: "34px 1fr auto auto auto",
-                  gap: 8, alignItems: "center", padding: "8px 4px", borderTop: "1px solid var(--borde)",
-                  opacity: bloqueada ? 0.6 : 1 }}>
-                  <Interruptor activo={p.activo} deshabilitado={bloqueada}
-                    titulo={p.activo ? "Apagar esta alerta" : "Encender esta alerta"}
+                  gap: 8, alignItems: "center", padding: "8px 4px", borderTop: "1px solid var(--borde)" }}>
+                  <Interruptor activo={p.activo} titulo={p.activo ? "Apagar esta alerta" : "Encender esta alerta"}
                     onClick={() => cambiar(vista, a.id, { activo: !p.activo })} />
                   <div style={{ minWidth: 0 }}>
                     <div style={{ fontSize: 12.5, fontWeight: 500 }}>
                       {a.nombre}
-                      {a.pronto && <span style={{ fontSize: 10, color: "var(--texto-tenue)", fontWeight: 400 }}> · pronto</span>}
+                      {a.pronto && <span style={{ fontSize: 10, color: "var(--texto-tenue)", fontWeight: 400 }}> · se conecta en el siguiente paso</span>}
                     </div>
                     <div style={{ fontSize: 10.5, color: "var(--texto-tenue)" }}>{a.pista}</div>
                   </div>
-                  <select style={sel} value={p.sonido} disabled={!p.activo || bloqueada}
+                  <select style={sel} value={p.sonido} disabled={!p.activo}
                     onChange={(e) => { cambiar(vista, a.id, { sonido: e.target.value }); probar(e.target.value, p.volumen); }}>
                     {Object.entries(SONIDOS).map(([k, s]) => <option key={k} value={k}>{s.etiqueta}</option>)}
                   </select>
-                  <select style={sel} value={p.volumen} disabled={!p.activo || bloqueada}
+                  <select style={sel} value={p.volumen} disabled={!p.activo}
                     onChange={(e) => { cambiar(vista, a.id, { volumen: e.target.value }); probar(p.sonido, e.target.value); }}>
                     {Object.entries(VOLUMENES).map(([k, v]) => <option key={k} value={k}>{v.etiqueta}</option>)}
                   </select>
-                  <button onClick={() => probar(p.sonido, p.volumen)} title="Probar" disabled={bloqueada}
-                    style={{ fontSize: 12, padding: "3px 8px", cursor: bloqueada ? "default" : "pointer" }}>▶</button>
+                  <button onClick={() => probar(p.sonido, p.volumen)} title="Probar"
+                    style={{ fontSize: 12, padding: "3px 8px", cursor: "pointer" }}>▶</button>
                 </div>
               );
             })}
