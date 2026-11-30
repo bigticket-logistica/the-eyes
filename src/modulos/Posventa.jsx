@@ -1,5 +1,7 @@
-import { Fragment, useState, useEffect, useMemo, useCallback } from "react";
+import { Fragment, useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { sb } from "../shared/supabase.js";
+import { sonarAlerta } from "../shared/sonidos.js";
+import { usePais } from "../shared/pais.jsx";
 import ChatPosventa from "./ChatPosventa.jsx";
 import TableroControl from "./TableroControl.jsx";
 import NotasPosventa from "./NotasPosventa.jsx";
@@ -2287,6 +2289,14 @@ export default function Posventa() {
   const [casosBiggy, setCasosBiggy] = useState(0);
   const [avisoOcupado, setAvisoOcupado] = useState(false);
   const [tareas, setTareas] = useState({});
+  // Copias por ref para el Realtime: comparan contra el estado local (payload.old
+  // no trae las fotos) y leen el país del selector sin reabrir el canal.
+  const tareasRef = useRef({});
+  tareasRef.current = tareas;
+  const { pais: paisSel } = usePais();
+  const paisRef = useRef(paisSel);
+  paisRef.current = paisSel;
+  const sonoEvidenciaRef = useRef({ porCaso: new Map(), global: 0 });
   const [vueltas, setVueltas] = useState({});
   const [historial, setHistorial] = useState({});
   const [diaMov, setDiaMov] = useState(() => hoyMX());
@@ -2565,6 +2575,24 @@ export default function Posventa() {
               return n;
             });
           } else {
+            // Alerta de evidencia: solo en la transición de sin fotos a con fotos.
+            const antes = tareasRef.current[fila.case_id];
+            const hayAntes = (antes?.fotos?.length || 0) > 0;
+            const hayAhora = (fila.fotos?.length || 0) > 0;
+            if (!hayAntes && hayAhora) {
+              const reg = sonoEvidenciaRef.current;
+              const t = Date.now();
+              const ultimo = reg.porCaso.get(fila.case_id) || 0;
+              // Antirrebote: 10 s por caso y un solo sonido por ráfaga (2 s).
+              if (t - ultimo > 10000 && t - reg.global > 2000) {
+                reg.porCaso.set(fila.case_id, t);
+                reg.global = t;
+                sonarAlerta("MX", "evidencia", paisRef.current);
+              }
+            }
+            // Se actualiza la copia ya para que un segundo evento seguido no
+            // se vea como otra transición.
+            tareasRef.current = { ...tareasRef.current, [fila.case_id]: fila };
             setTareas((prev) => ({ ...prev, [fila.case_id]: fila }));
           }
 

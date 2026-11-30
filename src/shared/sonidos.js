@@ -53,6 +53,7 @@ export const ALERTAS = {
     { id: "correo",   nombre: "Correo nuevo",               pista: "Torre: correo entrante en Correos",          sonido: "ding1",   volumen: "normal" },
     { id: "ticket",   nombre: "Ticket tomado por otro",     pista: "Otro analista o Biggy toma un ticket",       sonido: "ding1",   volumen: "suave" },
     { id: "posventa", nombre: "Mensaje de Posventa",        pista: "Respuesta de un conductor en un caso PNR",   sonido: "bajando", volumen: "normal" },
+    { id: "evidencia", nombre: "Evidencia de supervisor",   pista: "Posventa: un supervisor carga fotos en una tarea PNR", sonido: "subiendo", volumen: "normal" },
   ],
   CL: [
     { id: "incidencia", nombre: "Incidencia nueva",            pista: "Pestaña Incidencias",                     sonido: "ding3",   volumen: "normal", pronto: true },
