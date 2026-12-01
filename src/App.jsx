@@ -19,6 +19,7 @@ import IncidenciasCL from "./modulos/IncidenciasCL.jsx";
 import AvanceCL from "./modulos/AvanceCL.jsx";
 import RankingCL from "./modulos/RankingCL.jsx";
 import DetencionesCL from "./modulos/DetencionesCL.jsx";
+import EnVivoCL from "./modulos/EnVivoCL.jsx";
 import { PaisProvider, usePais } from "./shared/pais.jsx";
 import Topbar from "./componentes/Topbar.jsx";
 import { AlertasProvider, ContenedorToasts } from "./shared/alertas.jsx";
@@ -106,7 +107,7 @@ export default function App() {
 }
 
 
-// Chile tiene sus propias pestañas: Avance, Incidencias, Ranking y Detenciones. Cualquier otra
+// Chile tiene sus propias pestañas: Avance, En vivo, Incidencias, Ranking y Detenciones. Cualquier otra
 // dirección vuelve a Avance: una pestaña de México abierta con Chile elegido
 // mostraría datos de México bajo la etiqueta de Chile, que es peor que no
 // mostrar nada. Las rutas de México se dejan tal cual, como hijos.
@@ -120,6 +121,7 @@ function RutasPorPais({ children }) {
         <Route path="/incidencias" element={<IncidenciasCL />} />
         <Route path="/ranking" element={<RankingCL />} />
         <Route path="/detenciones" element={<DetencionesCL />} />
+        <Route path="/en-vivo" element={<EnVivoCL />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     );
