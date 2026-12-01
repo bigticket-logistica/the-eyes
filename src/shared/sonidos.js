@@ -56,9 +56,9 @@ export const ALERTAS = {
     { id: "evidencia", nombre: "Evidencia de supervisor",   pista: "Posventa: un supervisor carga fotos en una tarea PNR", sonido: "subiendo", volumen: "normal" },
   ],
   CL: [
-    { id: "incidencia", nombre: "Incidencia nueva",            pista: "Pestaña Incidencias",                     sonido: "ding3",   volumen: "normal", pronto: true },
-    { id: "detencion",  nombre: "Detención sin respaldo",      pista: "Pestaña Detenciones",                     sonido: "alarma",  volumen: "normal", pronto: true },
-    { id: "ruta",       nombre: "Ruta demorada o detenida",    pista: "Pestaña Avance, alerta de MELI",          sonido: "campana", volumen: "normal", pronto: true },
+    { id: "incidencia", nombre: "Incidencia nueva",            pista: "Pestaña Incidencias",                     sonido: "ding3",   volumen: "normal" },
+    { id: "detencion",  nombre: "Detención sin respaldo",      pista: "Pestaña Detenciones",                     sonido: "alarma",  volumen: "normal" },
+    { id: "ruta",       nombre: "Ruta demorada o detenida",    pista: "Pestaña Avance, alerta de MELI",          sonido: "campana", volumen: "normal" },
   ],
 };
 
