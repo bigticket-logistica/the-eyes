@@ -23,6 +23,7 @@ import { PaisProvider, usePais } from "./shared/pais.jsx";
 import Topbar from "./componentes/Topbar.jsx";
 import { AlertasProvider, ContenedorToasts } from "./shared/alertas.jsx";
 import AvisosPosventa from "./componentes/AvisosPosventa.jsx";
+import AvisosChile from "./componentes/AvisosChile.jsx";
 
 function Cargando() {
   return (
@@ -96,6 +97,9 @@ export default function App() {
           Topbar, pero en su propio contenedor para que no compitan por el
           mismo rincón de la pantalla. */}
       <AvisosPosventa />
+      {/* Avisos de Chile: incidencias, detenciones y rutas con alerta. Solo con
+          Chile elegido, con los sonidos de "Mis sonidos". */}
+      <AvisosChile />
     </AlertasProvider>
     </PaisProvider>
   );
