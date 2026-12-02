@@ -103,6 +103,7 @@ export default function Topbar() {
           <Tab to="/">Avance</Tab>
           <Tab to="/en-vivo">En vivo</Tab>
           <Tab to="/incidencias">Incidencias</Tab>
+          <Tab to="/negocios">Negocios cerrados</Tab>
           <Tab to="/ranking">Ranking de Conductores</Tab>
           <Tab to="/detenciones">Detenciones</Tab>
         </nav>
