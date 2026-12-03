@@ -106,6 +106,7 @@ export default function Topbar() {
           <Tab to="/negocios">Negocios cerrados</Tab>
           <Tab to="/ranking">Ranking de Conductores</Tab>
           <Tab to="/detenciones">Detenciones</Tab>
+          <Tab to="/bitacora">Bitácora</Tab>
         </nav>
         ) : (
         <nav style={{ display: "flex", alignItems: "center", gap: 2, marginLeft: 2, overflowX: "auto" }}>
