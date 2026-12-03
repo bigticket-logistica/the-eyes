@@ -21,6 +21,7 @@ import RankingCL from "./modulos/RankingCL.jsx";
 import DetencionesCL from "./modulos/DetencionesCL.jsx";
 import EnVivoCL from "./modulos/EnVivoCL.jsx";
 import NegociosCL from "./modulos/NegociosCL.jsx";
+import BitacoraCL from "./modulos/BitacoraCL.jsx";
 import { PaisProvider, usePais } from "./shared/pais.jsx";
 import Topbar from "./componentes/Topbar.jsx";
 import { AlertasProvider, ContenedorToasts } from "./shared/alertas.jsx";
@@ -124,6 +125,7 @@ function RutasPorPais({ children }) {
         <Route path="/detenciones" element={<DetencionesCL />} />
         <Route path="/en-vivo" element={<EnVivoCL />} />
         <Route path="/negocios" element={<NegociosCL />} />
+        <Route path="/bitacora" element={<BitacoraCL />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     );
