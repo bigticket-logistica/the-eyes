@@ -16,6 +16,12 @@ import "leaflet/dist/leaflet.css";
 //  sucursales y un mismo local puede venir escrito distinto.
 //
 //  La hora es la del caso: cuando el conductor lo informó cerrado.
+//
+//  HOY EN RIESGO (3-dic-2026): paquetes de las rutas de hoy que van a un local
+//  del historial (negocios_riesgo_cl, que llena negocios-cl.cjs a las 10:30,
+//  11:30, 12:30, 14:00 y 16:00). Entra si el local estuvo cerrado 2 o más veces
+//  en 60 días, o 1 vez un día como hoy. El estado de cada paquete se actualiza
+//  en cada vuelta: así se ve si el aviso acertó.
 // ═══════════════════════════════════════════════════════════════════════════
 
 const DIAS = ["", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"];
@@ -64,6 +70,120 @@ function Bloque({ titulo, children, nota }) {
         color: "var(--texto-suave)", marginBottom: 8 }}>{titulo}</div>
       {children}
       {nota && <div style={{ fontSize: 10.5, color: "var(--texto-tenue)", marginTop: 6 }}>{nota}</div>}
+    </div>
+  );
+}
+
+const hoyCL = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/Santiago" });
+const ESTADO_PAQ = {
+  pending:       { t: "Pendiente",  fondo: "#eef2f8", color: "#1f3a68" },
+  delivered:     { t: "Entregado",  fondo: "#e7f6ef", color: "#13724f" },
+  not_delivered: { t: "Fallido",    fondo: "#fdecea", color: "#a32d2d" },
+};
+const MOTIVO = { business_closed: "negocio cerrado", buyer_absent: "comprador ausente",
+  inaccessible_address: "dirección inaccesible", bad_address: "dirección errónea" };
+
+// Paquetes de hoy que van a locales que suelen estar cerrados.
+function HoyEnRiesgo() {
+  const [filas, setFilas] = useState(null);
+  const [error, setError] = useState(null);
+
+  useEffect(() => {
+    let vivo = true;
+    const leer = async () => {
+      const { data, error } = await sbCL.from("negocios_riesgo_cl").select("*")
+        .eq("fecha", hoyCL()).order("veces_mismo_dia", { ascending: false }).order("veces", { ascending: false }).limit(1000);
+      if (!vivo) return;
+      if (error) setError(error.message); else { setError(null); setFilas(data || []); }
+    };
+    leer();
+    const t = setInterval(() => { if (!document.hidden) leer(); }, 5 * 60000);
+    return () => { vivo = false; clearInterval(t); };
+  }, []);
+
+  const td = { padding: "6px 9px", fontSize: 12.5, verticalAlign: "top", borderTop: "1px solid var(--borde)" };
+  const th = { padding: "6px 9px", fontSize: 11, color: "var(--texto-suave)", textAlign: "left", fontWeight: 600,
+    textTransform: "uppercase", letterSpacing: 0.3, whiteSpace: "nowrap" };
+  const cuenta = (e) => (filas || []).filter((f) => f.estado === e).length;
+  const ultima = (filas || []).map((f) => f.actualizado_en).sort().pop();
+
+  return (
+    <div style={{ background: "#fff", border: "1px solid var(--borde)", borderLeft: "4px solid #d97706",
+      borderRadius: 10, padding: "10px 14px", marginBottom: 12 }}>
+      <div style={{ display: "flex", alignItems: "baseline", gap: 10, flexWrap: "wrap", marginBottom: 8 }}>
+        <strong style={{ fontSize: 14 }}>Hoy en riesgo</strong>
+        <span style={{ fontSize: 11.5, color: "var(--texto-suave)" }}>
+          paquetes de hoy hacia locales que suelen estar cerrados
+        </span>
+        {filas && filas.length > 0 && (
+          <span style={{ fontSize: 11.5, color: "var(--texto-suave)" }}>
+            · {cuenta("pending")} pendientes · {cuenta("delivered")} entregados · {cuenta("not_delivered")} fallidos
+          </span>
+        )}
+        <span style={{ marginLeft: "auto", fontSize: 11, color: "var(--texto-tenue)" }}>
+          {ultima ? `revisado ${new Date(ultima).toLocaleTimeString("es-CL", { hour: "2-digit", minute: "2-digit" })}` : ""}
+        </span>
+      </div>
+      {error ? <div style={{ fontSize: 12, color: "#791F1F" }}>No se pudo leer: {error}</div>
+        : filas === null ? <div style={{ fontSize: 12, color: "var(--texto-suave)" }}>Cargando…</div>
+        : filas.length === 0 ? (
+          <div style={{ fontSize: 12, color: "var(--texto-suave)" }}>
+            Ningún paquete de hoy va a un local con historial de cerrado. Se revisa a las 10:30, 11:30, 12:30, 14:00 y 16:00.
+          </div>
+        ) : (
+          <div style={{ overflowX: "auto", maxHeight: 320, overflowY: "auto" }}>
+            <table style={{ width: "100%", borderCollapse: "collapse" }}>
+              <thead>
+                <tr>{["Local", "Historial", "Ruta · parada", "Conductor · CECO", "Estado hoy"].map((h) => <th key={h} style={th}>{h}</th>)}</tr>
+              </thead>
+              <tbody>
+                {filas.map((f) => {
+                  const e = ESTADO_PAQ[f.estado] || { t: f.estado || "—", fondo: "#f1f2f4", color: "#475569" };
+                  return (
+                    <tr key={f.shipment_id}>
+                      <td style={{ ...td, maxWidth: 300 }}>
+                        <div style={{ fontWeight: 600 }}>{f.receiver_name || "Sin nombre"}</div>
+                        <div style={{ fontSize: 11, color: "var(--texto-suave)" }}>
+                          {f.direccion}{" · "}
+                          <a href={`https://maps.google.com/?q=${f.lat},${f.lng}`} target="_blank" rel="noreferrer"
+                            style={{ color: "#1f3a68" }}>Google</a>
+                        </div>
+                      </td>
+                      <td style={td}>
+                        <div style={{ fontWeight: 600, color: f.veces >= 3 ? "#a32d2d" : "#9a4d00" }}>
+                          {f.veces} {f.veces === 1 ? "vez" : "veces"} cerrado
+                          {f.veces_mismo_dia > 0 && <span style={{ fontSize: 10.5, fontWeight: 600, marginLeft: 6,
+                            background: "#fdecea", color: "#a32d2d", padding: "1px 6px", borderRadius: 999 }}>
+                            {f.veces_mismo_dia} un día como hoy</span>}
+                        </div>
+                        <div style={{ fontSize: 10.5, color: "var(--texto-tenue)" }}>
+                          {f.dias_semana} · {f.horas} · última {fechaCorta(f.ultima)}
+                        </div>
+                      </td>
+                      <td style={{ ...td, whiteSpace: "nowrap" }}>
+                        {f.id_ruta}{f.parada != null && <span style={{ color: "var(--texto-tenue)" }}> · #{f.parada}</span>}
+                      </td>
+                      <td style={td}>
+                        <div>{f.conductor || "—"}</div>
+                        <div style={{ fontSize: 10.5, color: "var(--texto-tenue)" }}>{f.ceco || ""}</div>
+                      </td>
+                      <td style={td}>
+                        <span style={{ background: e.fondo, color: e.color, fontSize: 10.5, fontWeight: 600,
+                          padding: "2px 7px", borderRadius: 999, whiteSpace: "nowrap" }}>{e.t}</span>
+                        {f.motivo && <div style={{ fontSize: 10.5, color: "var(--texto-tenue)", marginTop: 2 }}>
+                          {MOTIVO[f.motivo] || f.motivo}</div>}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      <div style={{ fontSize: 10.5, color: "var(--texto-tenue)", marginTop: 6 }}>
+        Entra si el local estuvo cerrado 2 o más veces en los últimos 60 días, o 1 vez un día de la semana como hoy.
+        Sirve para avisar al supervisor o al conductor que pase en otro horario o llame antes.
+      </div>
     </div>
   );
 }
@@ -178,6 +298,8 @@ export default function NegociosCL() {
         <h2 style={{ margin: 0, fontSize: 17 }}>Negocios cerrados · Chile</h2>
         <span style={{ fontSize: 12, color: "var(--texto-suave)" }}>dónde y cuándo el conductor encuentra el negocio cerrado</span>
       </div>
+
+      <HoyEnRiesgo />
 
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 12 }}>
         <Kpi titulo={`Casos · ${dias} días`} valor={base.length} />
