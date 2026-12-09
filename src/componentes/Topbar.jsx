@@ -102,6 +102,7 @@ export default function Topbar() {
         <nav style={{ display: "flex", alignItems: "center", gap: 2, marginLeft: 2, overflowX: "auto" }}>
           <Tab to="/">Avance</Tab>
           <Tab to="/en-vivo">En vivo</Tab>
+          <Tab to="/aceptacion">Aceptación</Tab>
           <Tab to="/incidencias">Incidencias</Tab>
           <Tab to="/negocios">Negocios cerrados</Tab>
           <Tab to="/ranking">Ranking de Conductores</Tab>
