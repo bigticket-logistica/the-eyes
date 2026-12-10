@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo, useCallback } from "react";
 import { sbCL } from "../shared/supabase.js";
+import AvanceOLCL from "./AvanceOLCL.jsx";
 
 // ═══════════════════════════════════════════════════════════════════════════
 //  AVANCE DE RUTAS · CHILE
@@ -29,6 +30,10 @@ import { sbCL } from "../shared/supabase.js";
 //  El monitor guarda las rutas con la fecha de captura, así que una ruta de
 //  ayer viene con fecha de hoy: el día en que empezó sale de
 //  vw_rutas_anteriores_cl (primer día en que apareció).
+//
+//  MELI · Operador logístico (10-dic-2026): arriba se elige el canal. MELI es
+//  esta pantalla; Operador logístico (Canontex, Hypnos… desde DispatchTrack)
+//  vive en AvanceOLCL.jsx. Se recuerda en el navegador.
 // ═══════════════════════════════════════════════════════════════════════════
 
 // Las alertas que manda MELI, con el nombre que usa la torre. El orden es el
@@ -256,7 +261,7 @@ function BloqueJefe({ b, mostrarCabecera, td, num, children }) {
   );
 }
 
-export default function AvanceCL() {
+function AvanceMeli() {
   const [rutas, setRutas] = useState(null);
   const [error, setError] = useState(null);
   const [filtro, setFiltro] = useState("todas");
@@ -603,6 +608,40 @@ export default function AvanceCL() {
           </table>
         </div>
       )}
+    </div>
+  );
+}
+
+// ── Selector de canal ──────────────────────────────────────────────────────
+const CANALES = [["meli", "MELI"], ["ol", "Operador logístico"]];
+
+export default function AvanceCL() {
+  const [canal, setCanal] = useState(() => {
+    try { return localStorage.getItem("avance-cl-canal") === "ol" ? "ol" : "meli"; } catch { return "meli"; }
+  });
+  const elegir = (c) => {
+    setCanal(c);
+    try { localStorage.setItem("avance-cl-canal", c); } catch { /* sin almacenamiento */ }
+  };
+  return (
+    <div style={{ height: "100%", display: "flex", flexDirection: "column" }}>
+      <div style={{ display: "flex", gap: 6, alignItems: "center", padding: "10px 18px 0" }}>
+        <span style={{ fontSize: 12, color: "var(--texto-suave)", marginRight: 2 }}>Canal</span>
+        {CANALES.map(([id, nombre]) => (
+          <button key={id} onClick={() => elegir(id)}
+            style={{ fontSize: 12.5, padding: "6px 14px", borderRadius: 8, cursor: "pointer",
+              border: canal === id ? "1px solid var(--naranja)" : "1px solid var(--borde)",
+              background: canal === id ? "var(--naranja)" : "#fff",
+              color: canal === id ? "#fff" : "inherit", fontWeight: canal === id ? 600 : 400 }}>
+            {nombre}
+          </button>
+        ))}
+      </div>
+      <div style={{ flex: 1, minHeight: 0 }}>
+        {canal === "meli" ? <AvanceMeli /> : (
+          <div style={{ height: "100%", overflow: "auto", padding: "14px 18px" }}><AvanceOLCL /></div>
+        )}
+      </div>
     </div>
   );
 }
