@@ -332,6 +332,26 @@ export default function AvanceCL() {
       && (!q || [r.id_ruta, r.driver_name, r.vehicle_license].some((v) => String(v || "").toLowerCase().includes(q))));
   }, [rutas, jefatura, filtroSC, busca]);
 
+  // Lo que va en la tabla. "Días anteriores" muestra solo esas rutas; en las
+  // demás pastillas, el interruptor las saca. Los KPI y las pastillas de
+  // arriba siguen contando todo (base).
+  const tabla = useMemo(() => {
+    if (filtro === "anteriores") return base.filter(esAnterior);
+    return ocultarAnteriores ? base.filter((r) => !esAnterior(r)) : base;
+  }, [base, filtro, ocultarAnteriores]);
+
+  // Totales de lo que está en la tabla, para la fila Total.
+  const totalTabla = useMemo(() => {
+    const s = (k) => tabla.reduce((a, r) => a + (r[k] || 0), 0);
+    const total = s("pkg_total"), entregados = s("pkg_delivered"), fallidas = s("pkg_not_delivered");
+    return {
+      rutas: tabla.length,
+      avance: total ? Math.round(((entregados + fallidas) / total) * 100) : 0,
+      total, entregados, fallidas, pendientes: s("pkg_pending"),
+      conAlerta: tabla.filter((r) => alertasDe(r).length).length,
+    };
+  }, [tabla]);
+
   const resumen = useMemo(() => {
     const s = (k) => base.reduce((a, r) => a + (r[k] || 0), 0);
     const total = s("pkg_total"), entregados = s("pkg_delivered"), fallidas = s("pkg_not_delivered");
@@ -369,8 +389,6 @@ export default function AvanceCL() {
       if (filtro === "anteriores") return esAnterior(r);
       return al.some((a) => a.filtro === filtro);
     };
-    // La tabla sin las rutas de días anteriores, salvo que se pidan con su pastilla.
-    const tabla = ocultarAnteriores && filtro !== "anteriores" ? base.filter((r) => !esAnterior(r)) : base;
     const porSC = new Map();
     for (const r of tabla) {
       const k = claveCeco(r);
@@ -395,9 +413,9 @@ export default function AvanceCL() {
       };
     });
     return lista
-      .filter((g) => filtro === "todas" || g.visibles.length > 0)
+      .filter((g) => filtro === "todas" || filtro === "anteriores" || g.visibles.length > 0)
       .sort((a, b) => b.alertas - a.alertas || a.sc.localeCompare(b.sc));
-  }, [base, filtro, ocultarAnteriores]);
+  }, [tabla, filtro]);
 
   // Los grupos de CECO repartidos por jefatura, cada bloque con su subtotal.
   const bloques = useMemo(() => {
@@ -502,6 +520,14 @@ export default function AvanceCL() {
             {f.label} <span style={{ opacity: 0.7 }}>{conteo[f.id]}</span>
           </button>
         ))}
+        <label title="Las rutas de días anteriores siguen contando en los KPI y en las pastillas"
+          style={{ fontSize: 12, display: "flex", alignItems: "center", gap: 5, cursor: "pointer", marginLeft: 6,
+            padding: "4px 10px", borderRadius: 999, border: "1px solid var(--borde)", background: "#fff",
+            opacity: filtro === "anteriores" ? 0.45 : 1 }}>
+          <input type="checkbox" checked={ocultarAnteriores} disabled={filtro === "anteriores"}
+            onChange={(e) => cambiarOcultar(e.target.checked)} />
+          Ocultar días anteriores{conteo.anteriores ? ` (${conteo.anteriores})` : ""}
+        </label>
         <select value={filtroSC} onChange={(e) => setFiltroSC(e.target.value)}
           style={{ fontSize: 12.5, padding: "5px 8px", borderRadius: 7, marginLeft: 6,
             border: "1px solid var(--borde)", background: "#fff" }}>
@@ -526,14 +552,6 @@ export default function AvanceCL() {
             <strong style={{ fontSize: 13 }}>{jefatura ? `Resumen por CECO · ${jefatura}` : "Resumen por jefatura y CECO"}</strong>
             <span style={{ fontSize: 11.5, color: "var(--texto-suave)" }}>clic en un CECO para ver sus rutas</span>
             <span style={{ marginLeft: "auto", display: "flex", gap: 6, alignItems: "center" }}>
-              {conteo.anteriores > 0 && filtro !== "anteriores" && (
-                <label style={{ fontSize: 11.5, display: "flex", alignItems: "center", gap: 5, cursor: "pointer",
-                  color: "var(--texto-suave)", marginRight: 6 }}
-                  title="Siguen contando en los KPI y en las pastillas de arriba">
-                  <input type="checkbox" checked={ocultarAnteriores} onChange={(e) => cambiarOcultar(e.target.checked)} />
-                  Ocultar {conteo.anteriores} {conteo.anteriores === 1 ? "ruta" : "rutas"} de días anteriores
-                </label>
-              )}
               <button onClick={() => setAbiertos(new Set(grupos.map((g) => g.sc)))} style={botonChico}>
                 Desplegar todos
               </button>
@@ -560,24 +578,24 @@ export default function AvanceCL() {
                   td={td} num={num}>
                   {b.grupos.map((g) => (
                     <FilaCentro key={g.sc} g={g} abierto={estaAbierto(g.sc)} onClick={() => alternar(g.sc)}
-                      filtrando={filtro !== "todas"} th={th} td={td} />
+                      filtrando={filtro !== "todas" && filtro !== "anteriores"} th={th} td={td} />
                   ))}
                 </BloqueJefe>
               ))}
-              {/* Total de lo que está a la vista: cuadra con los números de arriba. */}
+              {/* Total de lo que está en la tabla: suma de las filas de arriba. */}
               <tr style={{ borderTop: "2px solid var(--borde)", background: "var(--fondo, #f7f8fa)", fontWeight: 600 }}>
                 <td style={td}></td>
-                <td style={td}>Total</td>
-                <td style={{ ...td, ...num }}>{resumen.rutas}</td>
-                <td style={td}><Barra pct={resumen.avance} /></td>
+                <td style={td}>{filtro === "anteriores" ? "Total días anteriores" : ocultarAnteriores && conteo.anteriores ? "Total de hoy" : "Total"}</td>
+                <td style={{ ...td, ...num }}>{totalTabla.rutas}</td>
+                <td style={td}><Barra pct={totalTabla.avance} /></td>
                 <td style={{ ...td, ...num }}>
-                  {resumen.entregados}<span style={{ color: "var(--texto-tenue)", fontWeight: 400 }}>/{resumen.total}</span>
+                  {totalTabla.entregados}<span style={{ color: "var(--texto-tenue)", fontWeight: 400 }}>/{totalTabla.total}</span>
                 </td>
-                <td style={{ ...td, ...num, color: resumen.fallidas ? "#a32d2d" : undefined }}>{resumen.fallidas}</td>
-                <td style={{ ...td, ...num }}>{resumen.pendientes}</td>
+                <td style={{ ...td, ...num, color: totalTabla.fallidas ? "#a32d2d" : undefined }}>{totalTabla.fallidas}</td>
+                <td style={{ ...td, ...num }}>{totalTabla.pendientes}</td>
                 <td style={td}>
-                  {resumen.conAlerta
-                    ? <Chip fondo="#fff4e5" color="#9a4d00">{resumen.conAlerta} con alerta</Chip>
+                  {totalTabla.conAlerta
+                    ? <Chip fondo="#fff4e5" color="#9a4d00">{totalTabla.conAlerta} con alerta</Chip>
                     : <Chip fondo="#e7f6ef" color="#13724f">en regla</Chip>}
                 </td>
               </tr>
