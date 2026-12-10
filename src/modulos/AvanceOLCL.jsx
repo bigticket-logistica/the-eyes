@@ -8,7 +8,7 @@ import { sbCL } from "../shared/supabase.js";
 //  que no son de MELI y viven en DispatchTrack. Se muestra dentro de la pestaña
 //  Avance con el selector "MELI · Operador logístico".
 //
-//  Lee vw_torre_avance_ol_cl (de vw_avance_dt_ruta del Brain, cada 5 min con
+//  Lee fn_torre_avance_ol_cl (de vw_avance_dt_ruta del Brain, cada 5 min con
 //  canon-maestro-cl en el VPS de Chile) y, al abrir una ruta, sus guías con
 //  fn_torre_guias_ol_cl. CECO, supervisor y jefe salen de la patente en el
 //  maestro. Solo lectura.
@@ -109,8 +109,8 @@ export default function AvanceOLCL() {
 
   const cargar = useCallback(async () => {
     if (!sbCL) { setError("Faltan las variables de Chile en el despliegue."); return; }
-    const { data, error } = await sbCL.from("vw_torre_avance_ol_cl").select("*")
-      .eq("fecha", fecha).order("pct_gestionado", { ascending: true }).limit(2000);
+    // Por función y no por la vista: la vista de origen revisa permisos con anon.
+    const { data, error } = await sbCL.rpc("fn_torre_avance_ol_cl", { p_fecha: fecha });
     if (error) { setError(error.message); return; }
     setError(""); setRutas(data || []); setVisto(new Date());
   }, [fecha]);
