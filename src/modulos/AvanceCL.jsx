@@ -26,6 +26,9 @@ import { sbCL } from "../shared/supabase.js";
 //  de ayer. Se siguen contando en los KPI y en las pastillas de arriba (son
 //  trabajo pendiente), pero un interruptor las saca de la tabla para que no
 //  ensucien el día. La pastilla "Días anteriores" las muestra solas.
+//  El monitor guarda las rutas con la fecha de captura, así que una ruta de
+//  ayer viene con fecha de hoy: el día en que empezó sale de
+//  vw_rutas_anteriores_cl (primer día en que apareció).
 // ═══════════════════════════════════════════════════════════════════════════
 
 // Las alertas que manda MELI, con el nombre que usa la torre. El orden es el
@@ -51,7 +54,7 @@ const FILTROS = [
 
 // Fecha de hoy en Chile, para separar las rutas que siguen abiertas de días anteriores.
 const hoyCL = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/Santiago" });
-const esAnterior = (r) => !!r.fecha_operativa && r.fecha_operativa < hoyCL();
+const esAnterior = (r) => !!r.fecha_inicio && r.fecha_inicio < hoyCL();
 const fechaCorta = (f) => { const [, m, d] = String(f).split("-"); return `${d}-${m}`; };
 
 const alertasDe = (r) => ALERTAS.filter((a) => r[a.campo] === true);
@@ -180,7 +183,7 @@ function FilaCentro({ g, abierto, onClick, filtrando, th, td }) {
                       <td style={{ ...td, fontVariantNumeric: "tabular-nums" }}>
                         {/* El id arriba porque es con lo que se busca en MELI. */}
                         <div>{r.id_ruta}</div>
-                        {esAnterior(r) && <div><Chip fondo="#f1f2f4" color="#475569">del {fechaCorta(r.fecha_operativa)}</Chip></div>}
+                        {esAnterior(r) && <div><Chip fondo="#f1f2f4" color="#475569">del {fechaCorta(r.fecha_inicio)}</Chip></div>}
                         {r.cycle_name && <div style={{ fontSize: 10.5, color: "var(--texto-tenue)" }}>{r.cycle_name}</div>}
                       </td>
                       <td style={td}>
@@ -282,10 +285,15 @@ export default function AvanceCL() {
 
   const cargar = useCallback(async () => {
     if (!sbCL) { setError("Faltan las variables de Chile en el despliegue."); return; }
-    const { data, error } = await traerRutas();
+    const [{ data, error }, ant] = await Promise.all([
+      traerRutas(),
+      sbCL.from("vw_rutas_anteriores_cl").select("id_ruta, fecha_inicio"),
+    ]);
     if (error) { setError(error.message); return; }
+    // Si la vista de rutas anteriores falla, el Avance se muestra igual, sin separarlas.
+    const inicio = Object.fromEntries((ant.data || []).map((x) => [String(x.id_ruta), x.fecha_inicio]));
     setError(null);
-    setRutas(data);
+    setRutas(data.map((r) => ({ ...r, fecha_inicio: inicio[String(r.id_ruta)] || null })));
     setVisto(new Date());
   }, []);
 
