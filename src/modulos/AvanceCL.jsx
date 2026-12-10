@@ -21,6 +21,11 @@ import { sbCL } from "../shared/supabase.js";
 //  vista (vw_supervisor_ceco y lideres_supervisores_cl). Arriba se elige la
 //  jefatura y todo —KPIs, tabla y total— queda solo con lo suyo, para la
 //  entrega de turno. Con "Todas", la tabla va en un bloque por jefatura.
+//
+//  Rutas de días anteriores (10-dic-2026): MELI deja abiertas algunas rutas
+//  de ayer. Se siguen contando en los KPI y en las pastillas de arriba (son
+//  trabajo pendiente), pero un interruptor las saca de la tabla para que no
+//  ensucien el día. La pastilla "Días anteriores" las muestra solas.
 // ═══════════════════════════════════════════════════════════════════════════
 
 // Las alertas que manda MELI, con el nombre que usa la torre. El orden es el
@@ -41,7 +46,13 @@ const FILTROS = [
   { id: "detenidas", label: "Detenidas" },
   { id: "sacas",     label: "Saca pendiente" },
   { id: "fallidas",  label: "Con fallidas" },
+  { id: "anteriores", label: "Días anteriores" },
 ];
+
+// Fecha de hoy en Chile, para separar las rutas que siguen abiertas de días anteriores.
+const hoyCL = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/Santiago" });
+const esAnterior = (r) => !!r.fecha_operativa && r.fecha_operativa < hoyCL();
+const fechaCorta = (f) => { const [, m, d] = String(f).split("-"); return `${d}-${m}`; };
 
 const alertasDe = (r) => ALERTAS.filter((a) => r[a.campo] === true);
 
@@ -169,6 +180,7 @@ function FilaCentro({ g, abierto, onClick, filtrando, th, td }) {
                       <td style={{ ...td, fontVariantNumeric: "tabular-nums" }}>
                         {/* El id arriba porque es con lo que se busca en MELI. */}
                         <div>{r.id_ruta}</div>
+                        {esAnterior(r) && <div><Chip fondo="#f1f2f4" color="#475569">del {fechaCorta(r.fecha_operativa)}</Chip></div>}
                         {r.cycle_name && <div style={{ fontSize: 10.5, color: "var(--texto-tenue)" }}>{r.cycle_name}</div>}
                       </td>
                       <td style={td}>
@@ -253,6 +265,15 @@ export default function AvanceCL() {
   // la pantalla abierta entera no se puede leer. Se ve el resumen de cada
   // centro y se despliega el que interesa.
   const [abiertos, setAbiertos] = useState(() => new Set());
+  // Ocultar de la tabla las rutas de días anteriores que MELI dejó abiertas.
+  // Se recuerda en el navegador.
+  const [ocultarAnteriores, setOcultarAnteriores] = useState(() => {
+    try { return localStorage.getItem("avance-cl-ocultar-anteriores") !== "no"; } catch { return true; }
+  });
+  const cambiarOcultar = (v) => {
+    setOcultarAnteriores(v);
+    try { localStorage.setItem("avance-cl-ocultar-anteriores", v ? "si" : "no"); } catch { /* sin almacenamiento */ }
+  };
   const alternar = (sc) => setAbiertos((prev) => {
     const n = new Set(prev);
     if (n.has(sc)) n.delete(sc); else n.add(sc);
@@ -315,8 +336,9 @@ export default function AvanceCL() {
   }, [base]);
 
   const conteo = useMemo(() => {
-    const c = { todas: base.length, alerta: 0, fallidas: 0, demoradas: 0, detenidas: 0, sacas: 0 };
+    const c = { todas: base.length, alerta: 0, fallidas: 0, demoradas: 0, detenidas: 0, sacas: 0, anteriores: 0 };
     for (const r of base) {
+      if (esAnterior(r)) c.anteriores++;
       const al = alertasDe(r);
       if (al.length) c.alerta++;
       if ((r.pkg_not_delivered || 0) > 0) c.fallidas++;
@@ -336,10 +358,13 @@ export default function AvanceCL() {
       if (filtro === "todas") return true;
       if (filtro === "alerta") return al.length > 0;
       if (filtro === "fallidas") return (r.pkg_not_delivered || 0) > 0;
+      if (filtro === "anteriores") return esAnterior(r);
       return al.some((a) => a.filtro === filtro);
     };
+    // La tabla sin las rutas de días anteriores, salvo que se pidan con su pastilla.
+    const tabla = ocultarAnteriores && filtro !== "anteriores" ? base.filter((r) => !esAnterior(r)) : base;
     const porSC = new Map();
-    for (const r of base) {
+    for (const r of tabla) {
       const k = claveCeco(r);
       if (!porSC.has(k)) porSC.set(k, []);
       porSC.get(k).push(r);
@@ -364,7 +389,7 @@ export default function AvanceCL() {
     return lista
       .filter((g) => filtro === "todas" || g.visibles.length > 0)
       .sort((a, b) => b.alertas - a.alertas || a.sc.localeCompare(b.sc));
-  }, [base, filtro]);
+  }, [base, filtro, ocultarAnteriores]);
 
   // Los grupos de CECO repartidos por jefatura, cada bloque con su subtotal.
   const bloques = useMemo(() => {
@@ -492,7 +517,15 @@ export default function AvanceCL() {
             borderBottom: "1px solid var(--borde)" }}>
             <strong style={{ fontSize: 13 }}>{jefatura ? `Resumen por CECO · ${jefatura}` : "Resumen por jefatura y CECO"}</strong>
             <span style={{ fontSize: 11.5, color: "var(--texto-suave)" }}>clic en un CECO para ver sus rutas</span>
-            <span style={{ marginLeft: "auto", display: "flex", gap: 6 }}>
+            <span style={{ marginLeft: "auto", display: "flex", gap: 6, alignItems: "center" }}>
+              {conteo.anteriores > 0 && filtro !== "anteriores" && (
+                <label style={{ fontSize: 11.5, display: "flex", alignItems: "center", gap: 5, cursor: "pointer",
+                  color: "var(--texto-suave)", marginRight: 6 }}
+                  title="Siguen contando en los KPI y en las pastillas de arriba">
+                  <input type="checkbox" checked={ocultarAnteriores} onChange={(e) => cambiarOcultar(e.target.checked)} />
+                  Ocultar {conteo.anteriores} {conteo.anteriores === 1 ? "ruta" : "rutas"} de días anteriores
+                </label>
+              )}
               <button onClick={() => setAbiertos(new Set(grupos.map((g) => g.sc)))} style={botonChico}>
                 Desplegar todos
               </button>
