@@ -403,14 +403,14 @@ function HistorialAvisos({ caseId, fechaCaso, tarea }) {
               <tr style={{ borderTop: "1px solid var(--borde)" }}>
                 <td style={{ padding: "4px 4px 4px 0", fontVariantNumeric: "tabular-nums",
                   whiteSpace: "nowrap",
-                  color: tarea.estado === "sin_pruebas" ? C.ladrillo : C.verde }}>
+                  color: cerroSinPruebas(tarea) ? C.ladrillo : C.verde }}>
                   {fechaHito(tarea.aprobada_en)}
                 </td>
                 <td style={{ padding: "4px 6px 4px 0", textAlign: "right",
                   color: "var(--texto-tenue)" }}>—</td>
                 <td style={{ padding: "4px 4px", fontWeight: 600,
-                  color: tarea.estado === "sin_pruebas" ? C.ladrillo : C.verde }}>
-                  {tarea.estado === "sin_pruebas" ? "Cerrado sin pruebas" : "Pruebas aprobadas"}
+                  color: cerroSinPruebas(tarea) ? C.ladrillo : C.verde }}>
+                  {cerroSinPruebas(tarea) ? "Cerrado sin pruebas" : "Pruebas aprobadas"}
                   {(tarea.aprobada_por_email || tarea.aprobada_por) ? (
                     <div style={{ color: "var(--texto-tenue)", fontSize: 9, fontWeight: 400 }}>
                       {tarea.aprobada_por_email || tarea.aprobada_por}
@@ -496,6 +496,19 @@ function dinero(n) {
 //
 // La zona es CDMX porque toda la operación —el plazo de 48 h, el recordatorio
 // de las 15:00— corre en México, y el analista mira desde Chile.
+// ¿El supervisor cerró la tarea sin fotos? (14-dic-2026)
+//   No alcanza con mirar estado === "sin_pruebas": cuando MELI cierra el caso,
+//   el estado de la tarea pasa a "caso_cerrado" y esa marca se pierde. La Torre
+//   dejaba de mostrar el cierre, el motivo y la validación del analista, y
+//   parecía que se habían borrado (reclamo de Katherine Ortega por los casos
+//   233200253 y 234275327). Se reconoce también por el hecho: tiene fecha de
+//   cierre y ninguna foto.
+function cerroSinPruebas(t) {
+  if (!t) return false;
+  if (t.estado === "sin_pruebas") return true;
+  return !!t.completada_en && !(Array.isArray(t.fotos) && t.fotos.length > 0);
+}
+
 function fechaHito(iso) {
   if (!iso) return null;
   return new Date(iso).toLocaleString("es-MX", {
@@ -839,7 +852,7 @@ function Riel({ c, color, terminal, fondo, tarea }) {
   // cumplida aunque el caso se pierda. Pintarlo hueco lo confundia con el
   // supervisor que nunca contesto, y en una lista de cien casos esa diferencia
   // es justo la que el analista necesita ver sin abrir la fila.
-  const sinPruebas = tarea?.estado === "sin_pruebas";
+  const sinPruebas = cerroSinPruebas(tarea);
   return (
     <span style={{ position: "relative", display: "grid", gridTemplateColumns: `repeat(${HITOS.length}, 1fr)`, gap: 2 }}>
       <span aria-hidden="true" style={{
@@ -1497,17 +1510,20 @@ function Pruebas({ tarea, vueltas, onRepedir, onAprobar }) {
   const vs = (vueltas || []).slice().sort((a, b) => a.vuelta - b.vuelta);
   const hayAlgo = vs.some((v) => (v.fotos || []).length > 0);
   const sinPruebas = tarea.estado === "sin_pruebas";
+  // Cerrada sin fotos, esté como esté el caso en MELI. Solo cambia lo que se
+  // MUESTRA: los botones de aprobar y rechazar siguen dependiendo del estado.
+  const cerro = !hayAlgo && cerroSinPruebas(tarea);
   const esperando = !hayAlgo && ["pendiente", "vista"].includes(tarea.estado);
 
   return (
-    <div style={{ border: `1px solid ${sinPruebas ? C.ladrillo : hayAlgo ? C.verde : "var(--borde)"}`,
-      background: sinPruebas ? C.ladrilloTenue : hayAlgo ? "#e9f3ef" : "#fff",
+    <div style={{ border: `1px solid ${cerro ? C.ladrillo : hayAlgo ? C.verde : "var(--borde)"}`,
+      background: cerro ? C.ladrilloTenue : hayAlgo ? "#e9f3ef" : "#fff",
       borderRadius: 10, padding: "9px 11px", marginTop: 8 }}>
       <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between",
         gap: 8, marginBottom: 6 }}>
         <span style={{ fontSize: 11, fontWeight: 600,
-          color: sinPruebas ? C.ladrillo : hayAlgo ? C.verde : "var(--texto-suave)" }}>
-          {sinPruebas ? "El conductor no tiene pruebas" : "Pruebas del conductor"}
+          color: cerro ? C.ladrillo : hayAlgo ? C.verde : "var(--texto-suave)" }}>
+          {cerro ? "Cerrada sin pruebas" : "Pruebas del conductor"}
         </span>
         {tarea.veces_pedida > 1 && (
           <span style={{ fontSize: 10.5, color: C.ladrillo }}>
@@ -1521,6 +1537,29 @@ function Pruebas({ tarea, vueltas, onRepedir, onAprobar }) {
           {tarea.estado === "vista"
             ? `${tarea.supervisor_nombre || tarea.sc} abrió la tarea y todavía no sube nada.`
             : `Pedida a ${tarea.supervisor_nombre || tarea.sc}, sin abrir aún.`}
+        </div>
+      )}
+
+      {/* Regla de oro: el cierre, el motivo y la respuesta del analista se ven
+          SIEMPRE. Un cierre sin fotos no crea ninguna vuelta, así que sin este
+          bloque no quedaba nada a la vista. */}
+      {cerro && (
+        <div style={{ fontSize: 12, lineHeight: 1.5 }}>
+          <div>
+            Cerrada por <strong>{tarea.completada_por || tarea.supervisor_nombre || tarea.sc}</strong>
+            {tarea.completada_en ? ` · ${fechaHito(tarea.completada_en)}` : ""}
+          </div>
+          <div>
+            Motivo:{" "}
+            {tarea.comentario
+              ? <span>“{tarea.comentario}”</span>
+              : <span style={{ color: C.ladrillo, fontWeight: 600 }}>sin motivo escrito</span>}
+          </div>
+          <div style={{ color: tarea.aprobada_en ? C.verde : "var(--texto-tenue)" }}>
+            {tarea.aprobada_en
+              ? `✓ Validada por ${tarea.aprobada_por_email || tarea.aprobada_por || "la torre"} · ${fechaHito(tarea.aprobada_en)}`
+              : "Sin validar por la torre"}
+          </div>
         </div>
       )}
 
@@ -2496,7 +2535,7 @@ export default function Posventa() {
     //   techo.
     const [tar, vlt] = await Promise.all([
       traerEnTandas(() => sb.from("pnr_tareas_mx")
-        .select("id, case_id, sc, estado, supervisor_nombre, creada_en, fotos, comentario, veces_pedida, motivo_reabrir, aprobada_en, aprobada_por, aprobada_por_email, aprobada_nota")
+        .select("id, case_id, sc, estado, supervisor_nombre, creada_en, fotos, comentario, veces_pedida, motivo_reabrir, aprobada_en, aprobada_por, aprobada_por_email, aprobada_nota, completada_en, completada_por")
         .order("creada_en", { ascending: true })
         .order("id", { ascending: true })),
       traerEnTandas(() => sb.from("pnr_tareas_vueltas").select("*")
