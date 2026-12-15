@@ -44,7 +44,7 @@ const log = (...m) => console.log(`[aceptacion ${new Date().toISOString()}]`, ..
 // Supabase Chile por REST
 async function rest(ruta, opts = {}) {
   const r = await fetch(`${CL_URL}/rest/v1/${ruta}`, { ...opts,
-    headers: { apikey: CL_KEY, Authorization: `Bearer ${CL_KEY}`, 'Content-Type': 'application/json', ...(opts.headers || {}) } });
+    headers: { apikey: CL_KEY, ...(CL_KEY.startsWith('eyJ') ? { Authorization: `Bearer ${CL_KEY}` } : {}), 'Content-Type': 'application/json', ...(opts.headers || {}) } });
   if (!r.ok) throw new Error(`${ruta.split('?')[0]} HTTP ${r.status}: ${(await r.text()).slice(0, 200)}`);
   const t = await r.text();
   return t ? JSON.parse(t) : null;
