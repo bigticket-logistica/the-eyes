@@ -1557,7 +1557,7 @@ function Pruebas({ tarea, vueltas, onRepedir, onAprobar }) {
           </div>
           <div style={{ color: tarea.aprobada_en ? C.verde : "var(--texto-tenue)" }}>
             {tarea.aprobada_en
-              ? `✓ Validada por ${tarea.aprobada_por_email || tarea.aprobada_por || "la torre"} · ${fechaHito(tarea.aprobada_en)}`
+              ? `✓ ${vs.some((x) => x.decision_origen === "robot" && !x.decision_corregida_por) && !tarea.aprobada_por_email && !tarea.aprobada_por ? "Decidido por Biggy" : `Validada por ${tarea.aprobada_por_email || tarea.aprobada_por || "la torre"}`} · ${fechaHito(tarea.aprobada_en)}`
               : "Sin validar por la torre"}
           </div>
         </div>
@@ -1615,8 +1615,19 @@ function Pruebas({ tarea, vueltas, onRepedir, onAprobar }) {
                     puntaje alto sobre una captura recortada puede seguir sin
                     servir para apelar. */}
                 <div style={{ fontSize: 9.5, color: "var(--texto-tenue)", marginTop: 4 }}>
-                  Lectura automática · la decisión es tuya
+                  {v.decision_corregida_por
+                    ? `Corregida por ${v.decision_corregida_por}${v.decision_corregida_en ? ` · ${fechaHito(v.decision_corregida_en)}` : ""}`
+                    : v.decision_origen === "robot"
+                      ? `Decidido por Biggy${v.decision_robot_en ? ` · ${fechaHito(v.decision_robot_en)}` : ""} · puedes cambiarla`
+                      : (v.decision_espera_hasta && new Date(v.decision_espera_hasta) > new Date() && !v.rechazada_en)
+                        ? `En espera de revisión hasta ${new Date(v.decision_espera_hasta).toLocaleTimeString("es-CL", { hour: "2-digit", minute: "2-digit" })}`
+                        : "Lectura automática · la decisión es tuya"}
                 </div>
+                {v.decision_origen === "robot" && v.decision_motivo && (
+                  <div style={{ fontSize: 10.5, color: "var(--texto-suave)", marginTop: 3 }}>
+                    Motivo de Biggy: {v.decision_motivo}
+                  </div>
+                )}
               </div>
             )}
           </div>
